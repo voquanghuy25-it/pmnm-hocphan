@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">⚙️ Quản trị Sách</h3>
+        <div class="btn-group btn-group-sm mt-1">
+            <a href="{{ url_for('admin_books') }}" class="btn btn-primary">Sách</a>
+            <a href="{{ url_for('admin_categories') }}" class="btn btn-outline-primary">Danh mục</a>
+            <a href="{{ url_for('admin_orders') }}" class="btn btn-outline-primary">Đơn hàng</a>
+        </div>
+    </div>
+    <a href="{{ url_for('admin_book_create') }}" class="btn btn-success fw-semibold">+ Thêm sách mới</a>
+</div>
+
+<form method="GET" action="{{ url_for('admin_books') }}" class="row g-2 mb-3">
+    <div class="col-md-5">
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Tìm nhanh theo tên sách hoặc tác giả...">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Tìm</button>
+        {% if q %}<a href="{{ url_for('admin_books') }}" class="btn btn-link text-decoration-none">Xoá lọc</a>{% endif %}
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 60px;">ID</th>
+                    <th style="width: 70px;">Ảnh</th>
+                    <th>Tên sách & Tác giả</th>
+                    <th>Danh mục</th>
+                    <th>Giá bán</th>
+                    <th>Tồn kho</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in books %}
+                <tr>
+                    <td class="text-muted">#{{ b.id }}</td>
+                    <td>
+                        {% if b.image %}
+                            <img src="{{ url_for('static', filename='uploads/' + b.image) }}" alt="{{ b.title }}" class="rounded" style="width: 44px; height: 60px; object-fit: cover;">
+                        {% else %}
+                            <div class="bg-secondary-subtle text-muted rounded d-flex align-items-center justify-content-center small" style="width: 44px; height: 60px;">No img</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-semibold">{{ b.title }}</div>
+                        <div class="text-muted small">{{ b.author }} {% if b.year %}({{ b.year }}){% endif %}</div>
+                    </td>
+                    <td><span class="badge bg-info-subtle text-dark">{{ b.category.name }}</span></td>
+                    <td class="fw-semibold text-danger">{{ "{:,.0f}".format(b.price).replace(',', '.') }} ₫</td>
+                    <td>
+                        {% if b.stock > 0 %}
+                            <span class="badge bg-success">{{ b.stock }} cuốn</span>
+                        {% else %}
+                            <span class="badge bg-danger">Hết hàng</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('admin_book_edit', book_id=b.id) }}" class="btn btn-sm btn-outline-primary">Sửa</a>
+                        <form method="POST" action="{{ url_for('admin_book_delete', book_id=b.id) }}" class="d-inline" onsubmit="return confirm('Bạn chắc chắn muốn xoá cuốn sách này?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Xoá</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Chưa có cuốn sách nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

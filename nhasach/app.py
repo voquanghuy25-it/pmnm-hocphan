@@ -10,7 +10,8 @@
 # - redirect, url_for: chuyển hướng trình duyệt sang một route khác
 # - flash: gửi thông báo nhanh một lần (xanh/đỏ/vàng) sang trang tiếp theo
 import os
-
+import uuid
+from werkzeug.utils import secure_filename
 from flask import Flask, render_template, request, session, redirect, url_for, flash
 
 # Nhập công cụ bảo vệ form chống tấn công giả mạo yêu cầu (CSRF)
@@ -24,8 +25,8 @@ from sqlalchemy import func, or_
 
 # Nhập đối tượng db, các bảng dữ liệu và hàm tính phí ship từ models.py
 from models import db, Category, Book, Order, OrderItem, OrderHistory, shipping_fee, PAYMENT_LABELS
-from forms import CheckoutForm
-
+from forms import CheckoutForm, BookForm
+from models import db, Category, Book, Order, OrderItem
 # Khởi tạo ứng dụng Flask; __name__ giúp Flask biết thư mục gốc hiện tại để tìm templates/ và static/
 app = Flask(__name__)
 
@@ -342,6 +343,211 @@ def order_success(order_id):
     order = db.get_or_404(Order, order_id)
     return render_template("order_success.html", order=order, payment_labels=PAYMENT_LABELS)
 
+
+# ==============================================================================
+# PHẦN 6: KHU VỰC QUẢN TRỊ - QUẢN LÝ SÁCH (/admin/books)
+# ==============================================================================
+
+def _save_book_image(file_storage):
+    """Lưu file ảnh upload vào thư mục static/uploads/ và trả về tên file duy nhất."""
+    if not file_storage or not file_storage.filename:
+        return None
+    ext = os.path.splitext(secure_filename(file_storage.filename))[1].lower()
+    filename = f"{uuid.uuid4().hex[:12]}{ext}"
+    upload_dir = os.path.join(app.root_path, "static", "uploads")
+    os.makedirs(upload_dir, exist_ok=True)
+    file_storage.save(os.path.join(upload_dir, filename))
+    return filename
+
+
+@app.get("/admin")
+@app.get("/admin/books")
+def admin_books():
+    q = request.args.get("q", "").strip()
+    stmt = db.select(Book).order_by(Book.id.desc())
+    if q:
+        stmt = stmt.where(or_(Book.title.ilike(f"%{q}%"), Book.author.ilike(f"%{q}%")))
+    books = db.session.execute(stmt).scalars().all()
+    return render_template("admin_books.html", books=books, q=q)
+
+
+@app.route("/admin/books/create", methods=["GET", "POST"])
+def admin_book_create():
+    form = BookForm()
+    categories = db.session.execute(db.select(Category)).scalars().all()
+    form.category_id.choices = [(c.id, c.name) for c in categories]
+
+    if form.validate_on_submit():
+        filename = _save_book_image(form.image.data)
+        book = Book(
+            title=form.title.data.strip(),
+            author=form.author.data.strip(),
+            category_id=form.category_id.data,
+            publisher=form.publisher.data.strip() if form.publisher.data else None,
+            year=form.year.data,
+            price=form.price.data,
+            stock=form.stock.data,
+            image=filename,
+            description=form.description.data.strip() if form.description.data else None,
+        )
+        db.session.add(book)
+        db.session.commit()
+        flash(f"✓ Đã thêm sách mới: {book.title}", "success")
+        return redirect(url_for("admin_books"))
+
+    return render_template("admin_book_form.html", form=form, title="Thêm sách mới", book=None)
+
+
+@app.route("/admin/books/<int:book_id>/edit", methods=["GET", "POST"])
+def admin_book_edit(book_id):
+    book = db.get_or_404(Book, book_id)
+    form = BookForm(obj=book)
+    categories = db.session.execute(db.select(Category)).scalars().all()
+    form.category_id.choices = [(c.id, c.name) for c in categories]
+
+    if form.validate_on_submit():
+        book.title = form.title.data.strip()
+        book.author = form.author.data.strip()
+        book.category_id = form.category_id.data
+        book.publisher = form.publisher.data.strip() if form.publisher.data else None
+        book.year = form.year.data
+        book.price = form.price.data
+        book.stock = form.stock.data
+        book.description = form.description.data.strip() if form.description.data else None
+
+        new_filename = _save_book_image(form.image.data)
+        if new_filename:
+            book.image = new_filename
+
+        db.session.commit()
+        flash(f"✓ Đã cập nhật sách: {book.title}", "success")
+        return redirect(url_for("admin_books"))
+
+    return render_template("admin_book_form.html", form=form, title=f"Sửa sách #{book.id}", book=book)
+
+
+@app.post("/admin/books/<int:book_id>/delete")
+def admin_book_delete(book_id):
+    book = db.get_or_404(Book, book_id)
+    if book.order_items:
+        flash("Không thể xoá sách này vì đã phát sinh trong đơn hàng của khách!", "danger")
+    else:
+        db.session.delete(book)
+        db.session.commit()
+        flash(f"Đã xoá sách: {book.title}", "info")
+    return redirect(url_for("admin_books"))
+
+# ==============================================================================
+# PHẦN 7: QUẢN LÝ DANH MỤC (/admin/categories)
+# ==============================================================================
+
+@app.route("/admin/categories", methods=["GET", "POST"])
+def admin_categories():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        if not name:
+            flash("Tên danh mục không được để trống!", "danger")
+        else:
+            exists = db.session.scalar(db.select(Category).where(Category.name == name))
+            if exists:
+                flash(f"Danh mục '{name}' đã tồn tại!", "warning")
+            else:
+                db.session.add(Category(name=name))
+                db.session.commit()
+                flash(f"✓ Đã thêm danh mục: {name}", "success")
+        return redirect(url_for("admin_categories"))
+
+    categories = db.session.execute(db.select(Category).order_by(Category.id.asc())).scalars().all()
+    return render_template("admin_categories.html", categories=categories)
+
+
+@app.post("/admin/categories/<int:cat_id>/edit")
+def admin_category_edit(cat_id):
+    cat = db.get_or_404(Category, cat_id)
+    new_name = request.form.get("name", "").strip()
+    if not new_name:
+        flash("Tên danh mục không được để trống!", "danger")
+    else:
+        cat.name = new_name
+        db.session.commit()
+        flash("✓ Đã cập nhật tên danh mục!", "success")
+    return redirect(url_for("admin_categories"))
+
+
+@app.post("/admin/categories/<int:cat_id>/delete")
+def admin_category_delete(cat_id):
+    cat = db.get_or_404(Category, cat_id)
+    if cat.books:
+        flash("Không thể xoá danh mục đang chứa sách!", "danger")
+    else:
+        db.session.delete(cat)
+        db.session.commit()
+        flash(f"Đã xoá danh mục: {cat.name}", "info")
+    return redirect(url_for("admin_categories"))
+
+
+# ==============================================================================
+# PHẦN 8: QUẢN LÝ ĐƠN HÀNG (/admin/orders)
+# ==============================================================================
+
+ORDER_STATUSES = [
+    ("pending", "Chờ xác nhận", "bg-warning text-dark"),
+    ("confirmed", "Đã xác nhận", "bg-info text-dark"),
+    ("shipping", "Đang giao hàng", "bg-primary"),
+    ("completed", "Hoàn thành", "bg-success"),
+    ("cancelled", "Đã huỷ", "bg-danger"),
+]
+
+
+@app.get("/admin/orders")
+def admin_orders():
+    status_filter = request.args.get("status", "").strip()
+    stmt = db.select(Order).order_by(Order.id.desc())
+    if status_filter:
+        stmt = stmt.where(Order.status == status_filter)
+    orders = db.session.execute(stmt).scalars().all()
+    status_map = {code: (label, badge) for code, label, badge in ORDER_STATUSES}
+    return render_template(
+        "admin_orders.html",
+        orders=orders,
+        status_filter=status_filter,
+        statuses=ORDER_STATUSES,
+        status_map=status_map,
+    )
+
+
+@app.get("/admin/orders/<int:order_id>")
+def admin_order_detail(order_id):
+    order = db.get_or_404(Order, order_id)
+    status_map = {code: (label, badge) for code, label, badge in ORDER_STATUSES}
+    return render_template(
+        "admin_order_detail.html",
+        order=order,
+        statuses=ORDER_STATUSES,
+        status_map=status_map,
+    )
+
+
+@app.post("/admin/orders/<int:order_id>/status")
+def admin_order_status(order_id):
+    order = db.get_or_404(Order, order_id)
+    new_status = request.form.get("status", "").strip()
+    valid_codes = {code for code, _, _ in ORDER_STATUSES}
+
+    if new_status not in valid_codes:
+        flash("Trạng thái không hợp lệ!", "danger")
+        return redirect(url_for("admin_order_detail", order_id=order.id))
+
+    # Nếu chuyển sang 'cancelled' từ trạng thái chưa huỷ -> hoàn trả tồn kho
+    if new_status == "cancelled" and order.status != "cancelled":
+        for item in order.items:
+            if item.book:
+                item.book.stock += item.quantity
+
+    order.status = new_status
+    db.session.commit()
+    flash(f"✓ Đã cập nhật trạng thái đơn hàng #{order.id}!", "success")
+    return redirect(url_for("admin_order_detail", order_id=order.id))
 # ==============================================================================
 # PHẦN 5: KHỞI CHẠY SERVER PHÁT TRIỂN
 # ==============================================================================

@@ -1,6 +1,7 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, TextAreaField, RadioField, SubmitField
-from wtforms.validators import DataRequired, Optional, Email, Regexp, Length
+from flask_wtf.file import FileField, FileAllowed
+from wtforms import StringField, TextAreaField, RadioField, IntegerField, SelectField, SubmitField
+from wtforms.validators import DataRequired, Length, Optional, Email, Regexp, NumberRange
 
 class CheckoutForm(FlaskForm):
     # Họ tên bắt buộc nhập
@@ -45,3 +46,15 @@ class CheckoutForm(FlaskForm):
     )
 
     submit = SubmitField("Xác nhận đặt hàng")
+    
+
+class BookForm(FlaskForm):
+    title = StringField("Tên sách", validators=[DataRequired(message="Vui lòng nhập tên sách"), Length(max=200)])
+    author = StringField("Tác giả", validators=[DataRequired(message="Vui lòng nhập tên tác giả"), Length(max=150)])
+    category_id = SelectField("Danh mục", coerce=int, validators=[DataRequired()])
+    publisher = StringField("Nhà xuất bản", validators=[Optional(), Length(max=150)])
+    year = IntegerField("Năm xuất bản", validators=[Optional(), NumberRange(min=1900, max=2100)])
+    price = IntegerField("Giá bán (VNĐ)", validators=[DataRequired(message="Vui lòng nhập giá bán"), NumberRange(min=0)])
+    stock = IntegerField("Số lượng tồn kho", validators=[DataRequired(message="Vui lòng nhập tồn kho"), NumberRange(min=0)])
+    image = FileField("Ảnh bìa sách", validators=[FileAllowed(["jpg", "jpeg", "png", "webp"], "Chỉ chấp nhận file ảnh (jpg, png, webp)!")])
+    description = TextAreaField("Mô tả nội dung", validators=[Optional()])

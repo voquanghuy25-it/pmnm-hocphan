@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">📂 Quản trị Danh mục</h3>
+        <div class="btn-group btn-group-sm mt-1">
+            <a href="{{ url_for('admin_books') }}" class="btn btn-outline-primary">Sách</a>
+            <a href="{{ url_for('admin_categories') }}" class="btn btn-primary">Danh mục</a>
+            <a href="{{ url_for('admin_orders') }}" class="btn btn-outline-primary">Đơn hàng</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold mb-3">+ Thêm danh mục mới</h6>
+            <form method="POST" action="{{ url_for('admin_categories') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <input type="text" name="name" class="form-control" placeholder="VD: Kinh tế, Ngoại ngữ..." required>
+                </div>
+                <button type="submit" class="btn btn-success w-100">Lưu danh mục</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 60px;">ID</th>
+                            <th>Tên danh mục</th>
+                            <th style="width: 110px;">Số sách</th>
+                            <th class="text-end" style="width: 90px;">Xoá</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in categories %}
+                        <tr>
+                            <td class="text-muted">#{{ c.id }}</td>
+                            <td>
+                                <form method="POST" action="{{ url_for('admin_category_edit', cat_id=c.id) }}" class="d-flex gap-2">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="name" value="{{ c.name }}" class="form-control form-control-sm" required>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Lưu</button>
+                                </form>
+                            </td>
+                            <td><span class="badge bg-secondary">{{ c.books|length }} cuốn</span></td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('admin_category_delete', cat_id=c.id) }}" onsubmit="return confirm('Xoá danh mục này?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" {% if c.books %}disabled title="Đang có sách"{% endif %}>Xoá</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
