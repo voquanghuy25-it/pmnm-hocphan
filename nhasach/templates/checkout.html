@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h3 class="fw-bold mb-4">Thông tin khách hàng</h3>
+
+<div class="row g-4">
+    <!-- Cột trái: Biểu mẫu thông tin giao hàng -->
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+
+                <div class="mb-3">
+                    {{ form.customer_name.label(class="form-label fw-semibold") }}
+                    {{ form.customer_name(class="form-control" + (" is-invalid" if form.customer_name.errors else "")) }}
+                    {% for err in form.customer_name.errors %}
+                        <div class="invalid-feedback">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        {{ form.phone.label(class="form-label fw-semibold") }}
+                        {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else "")) }}
+                        {% for err in form.phone.errors %}
+                            <div class="invalid-feedback">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        {{ form.email.label(class="form-label fw-semibold") }}
+                        {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else "")) }}
+                        {% for err in form.email.errors %}
+                            <div class="invalid-feedback">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    {{ form.address.label(class="form-label fw-semibold") }}
+                    {{ form.address(class="form-control" + (" is-invalid" if form.address.errors else "")) }}
+                    {% for err in form.address.errors %}
+                        <div class="invalid-feedback">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.note.label(class="form-label fw-semibold") }}
+                    {{ form.note(class="form-control", rows="2", placeholder="Giao giờ hành chính...") }}
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold d-block">{{ form.payment_method.label.text }}</label>
+                    {% for subfield in form.payment_method %}
+                        <div class="form-check form-check-inline">
+                            {{ subfield(class="form-check-input") }}
+                            {{ subfield.label(class="form-check-label") }}
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                    {{ form.submit(class="btn btn-primary btn-lg px-4") }}
+                    <a href="{{ url_for('view_cart') }}" class="text-decoration-none">← Quay lại giỏ hàng</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Cột phải: Tóm tắt đơn hàng -->
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm p-4 bg-white">
+            <h5 class="fw-bold mb-3">Đơn hàng của bạn</h5>
+            {% for item in items %}
+                <div class="d-flex justify-content-between mb-2">
+                    <span>{{ item.book.title }} <span class="text-muted">× {{ item.qty }}</span></span>
+                    <span class="fw-semibold">{{ "{:,.0f}".format(item.subtotal).replace(',', '.') }} ₫</span>
+                </div>
+            {% endfor %}
+            <hr>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">Tạm tính</span>
+                <span>{{ "{:,.0f}".format(subtotal).replace(',', '.') }} ₫</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted">Phí giao hàng</span>
+                {% if fee == 0 %}
+                    <span class="text-success fw-semibold">Miễn phí</span>
+                {% else %}
+                    <span>{{ "{:,.0f}".format(fee).replace(',', '.') }} ₫</span>
+                {% endif %}
+            </div>
+            <small class="text-muted d-block mb-3">Miễn phí khi tạm tính từ 200.000 ₫</small>
+            <hr>
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-bold fs-5">Tổng thanh toán</span>
+                <span class="fw-bold fs-4 text-danger">{{ "{:,.0f}".format(grand_total).replace(',', '.') }} ₫</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

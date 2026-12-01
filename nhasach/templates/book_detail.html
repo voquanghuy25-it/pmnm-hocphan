@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('book_list') }}">Sách</a></li>
+        <li class="breadcrumb-item">{{ book.category.name }}</li>
+        <li class="breadcrumb-item active">{{ book.title }}</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm p-4">
+    <div class="row g-4">
+        <div class="col-md-4">
+            {% if book.image %}
+                <img src="{{ url_for('static', filename='uploads/' + book.image) }}" class="img-fluid rounded" alt="{{ book.title }}">
+            {% else %}
+                <div class="bg-secondary bg-opacity-25 rounded d-flex align-items-center justify-content-center text-muted" style="height: 350px;">
+                    Ảnh bìa
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="col-md-8">
+            <h2 class="fw-bold">{{ book.title }}</h2>
+            <p class="text-muted">
+                Tác giả: <strong>{{ book.author }}</strong>
+                {% if book.publisher %} · {{ book.publisher }}{% endif %}
+                {% if book.year %}, {{ book.year }}{% endif %}
+            </p>
+
+            <h3 class="text-danger fw-bold my-3">{{ "{:,.0f}".format(book.price).replace(',', '.') }} ₫</h3>
+
+            <p class="mb-1">Danh mục: <span class="badge bg-info text-dark">{{ book.category.name }}</span></p>
+            <p class="mb-3">
+                {% if book.stock > 0 %}
+                    <span class="text-success fw-semibold">● Còn {{ book.stock }} cuốn</span>
+                {% else %}
+                    <span class="text-danger fw-semibold">● Hết hàng</span>
+                {% endif %}
+            </p>
+
+            <p class="text-secondary">{{ book.description or 'Chưa có mô tả cho cuốn sách này.' }}</p>
+            <hr>
+
+            {% if max_can_add > 0 %}
+            <form method="POST" action="{{ url_for('cart_add', book_id=book.id) }}">
+                {# Chống tấn công giả mạo CSRF #}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Số lượng</label>
+                    <div class="input-group" style="width: 150px;">
+                        <button class="btn btn-outline-primary" type="button" onclick="changeQty(-1)">−</button>
+                        <input type="number" id="qtyInput" name="quantity" class="form-control text-center" value="1" min="1" max="{{ max_can_add }}">
+                        <button class="btn btn-outline-primary" type="button" onclick="changeQty(1)">+</button>
+                    </div>
+                    <div class="form-text">
+                        Tối đa {{ max_can_add }}{% if in_cart %} (đã có {{ in_cart }} trong giỏ){% endif %}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg px-4">🛒 Thêm vào giỏ hàng</button>
+            </form>
+            {% elif book.stock > 0 %}
+                <button type="button" class="btn btn-secondary btn-lg px-4" disabled>
+                    Đã thêm tối đa vào giỏ ({{ in_cart }})
+                </button>
+            {% else %}
+                <button type="button" class="btn btn-secondary btn-lg px-4" disabled>Hết hàng</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    function changeQty(delta) {
+        const input = document.getElementById('qtyInput');
+        if (!input) return;
+        let current = parseInt(input.value) || 1;
+        let max = parseInt(input.max);
+        let next = current + delta;
+        if (next >= 1 && next <= max) {
+            input.value = next;
+        }
+    }
+</script>
+{% endblock %}

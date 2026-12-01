@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card border-0 shadow-sm p-5 text-center mx-auto" style="max-width: 700px;">
+    <div class="text-success display-4 mb-2">✓</div>
+    <h2 class="fw-bold text-success mb-2">Đặt hàng thành công!</h2>
+    <p class="text-muted mb-4">
+        Mã đơn hàng của bạn là <strong class="text-dark">#{{ order.id }}</strong> · Trạng thái:
+        <span class="badge bg-warning text-dark">{{ order.status }}</span>
+    </p>
+
+    <div class="text-start bg-light p-4 rounded mb-4">
+        <h6 class="fw-bold mb-2">Thông tin nhận hàng</h6>
+        <p class="mb-1"><strong>{{ order.customer_name }}</strong> · {{ order.phone }}</p>
+        <p class="mb-1 text-muted">{{ order.address }}</p>
+        <p class="mb-3 text-muted">Thanh toán: {{ payment_labels.get(order.payment_method, order.payment_method) }}</p>
+
+        <h6 class="fw-bold mb-2">Chi tiết đơn hàng</h6>
+        <ul class="list-group list-group-flush mb-3">
+            {% for item in order.items %}
+                <li class="list-group-item bg-transparent d-flex justify-content-between px-0">
+                    <span>{{ item.book.title }} × {{ item.quantity }}</span>
+                    <span>{{ "{:,.0f}".format(item.unit_price * item.quantity).replace(',', '.') }} ₫</span>
+                </li>
+            {% endfor %}
+        </ul>
+        <div class="d-flex justify-content-between text-muted small mb-1">
+            <span>Phí giao hàng</span>
+            <span>{{ "Miễn phí" if order.shipping_fee == 0 else "{:,.0f} ₫".format(order.shipping_fee).replace(',', '.') }}</span>
+        </div>
+        <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2">
+            <span>Tổng thanh toán</span>
+            <span class="text-danger">{{ "{:,.0f}".format(order.total_amount).replace(',', '.') }} ₫</span>
+        </div>
+    </div>
+
+    <div>
+        <a href="{{ url_for('book_list') }}" class="btn btn-primary px-4">← Tiếp tục mua sách</a>
+    </div>
+</div>
+{% endblock %}
